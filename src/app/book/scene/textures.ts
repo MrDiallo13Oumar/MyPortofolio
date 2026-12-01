@@ -50,7 +50,7 @@ export async function loadFonts(f: Fonts): Promise<void> {
   ]).catch(() => undefined);
 }
 
-function spaced(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number) {
+export function spaced(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number) {
   // letter-spacing manuel (canvas.letterSpacing n'est pas partout)
   const chars = [...text];
   const total = chars.reduce((s, ch) => s + ctx.measureText(ch).width, 0) + spacing * (chars.length - 1);
@@ -62,79 +62,6 @@ function spaced(ctx: CanvasRenderingContext2D, text: string, x: number, y: numbe
     cx += ctx.measureText(ch).width + spacing;
   }
   ctx.textAlign = align;
-}
-
-/* ------------------------------------------------------------------ */
-/* Bois du bureau                                                      */
-/* ------------------------------------------------------------------ */
-
-export function createWoodTextures() {
-  const W = 2048;
-  const H = 1024;
-  const { c, ctx } = makeCanvas(W, H);
-  const r = rng(11);
-  const planks = 3;
-  const ph = H / planks;
-
-  for (let p = 0; p < planks; p++) {
-    const y0 = p * ph;
-    const tone = r();
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, y0, W, ph);
-    ctx.clip();
-    ctx.fillStyle = `hsl(${20 + tone * 6}, ${42 + tone * 8}%, ${15 + tone * 5}%)`;
-    ctx.fillRect(0, y0, W, ph);
-
-    // veines : fréquences entières → texture qui se répète sans couture
-    for (let i = 0; i < 260; i++) {
-      const gy = y0 + r() * ph;
-      const k = 1 + Math.floor(r() * 3);
-      const f = (Math.PI * 2 * k) / W;
-      const amp = 2 + r() * 14;
-      const phase = r() * Math.PI * 2;
-      const light = r() > 0.55;
-      ctx.strokeStyle = light
-        ? `rgba(170,105,60,${0.025 + r() * 0.06})`
-        : `rgba(6,3,1,${0.05 + r() * 0.14})`;
-      ctx.lineWidth = 0.6 + r() * 2.6;
-      ctx.beginPath();
-      for (let x = 0; x <= W; x += 16) {
-        const y = gy + Math.sin(x * f + phase) * amp + Math.sin(x * f * 3 + phase * 2) * amp * 0.25;
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-    }
-    // reflets longs et doux
-    const g = ctx.createLinearGradient(0, y0, 0, y0 + ph);
-    g.addColorStop(0, 'rgba(255,190,130,0.0)');
-    g.addColorStop(0.5, `rgba(255,190,130,${0.02 + tone * 0.03})`);
-    g.addColorStop(1, 'rgba(255,190,130,0.0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, y0, W, ph);
-    ctx.restore();
-
-    // joints
-    ctx.fillStyle = 'rgba(0,0,0,0.75)';
-    ctx.fillRect(0, y0, W, 3);
-    ctx.fillRect(r() * W, y0, 3, ph);
-  }
-  speckle(ctx, W, H, 9000, 'rgba(0,0,0,0.25)', r, 1.2);
-
-  const map = toTexture(c);
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(2.2, 2.6);
-
-  // rugosité : on garde le grain mais plus contrasté
-  const { c: rc, ctx: rctx } = makeCanvas(1024, 512);
-  rctx.filter = 'grayscale(1) contrast(1.6) brightness(2.6)';
-  rctx.drawImage(c, 0, 0, 1024, 512);
-  const roughness = toTexture(rc, false);
-  roughness.wrapS = roughness.wrapT = THREE.RepeatWrapping;
-  roughness.repeat.copy(map.repeat);
-
-  return { map, roughness };
 }
 
 /* ------------------------------------------------------------------ */
@@ -333,38 +260,51 @@ export function createLatteTexture() {
   const r = rng(29);
   speckle(ctx, S, S, 2500, 'rgba(40,20,8,0.25)', r, 2);
 
-  // rosetta : cœurs empilés + trait de coupe
+  // latte art « </> » : le code dessiné dans la mousse de lait
   ctx.save();
-  ctx.translate(S / 2, S / 2 + 20);
+  ctx.translate(S / 2, S / 2);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const glyph = () => {
+    ctx.beginPath();
+    // <
+    ctx.moveTo(-70, -95);
+    ctx.lineTo(-165, 0);
+    ctx.lineTo(-70, 95);
+    // >
+    ctx.moveTo(70, -95);
+    ctx.lineTo(165, 0);
+    ctx.lineTo(70, 95);
+    // /
+    ctx.moveTo(38, -125);
+    ctx.lineTo(-38, 125);
+    ctx.stroke();
+  };
+  // halo de mousse qui s'étale dans le café
+  ctx.filter = 'blur(10px)';
+  ctx.strokeStyle = 'rgba(190,145,100,0.35)';
+  ctx.lineWidth = 60;
+  glyph();
+  // trait de mousse principal
   ctx.filter = 'blur(2.5px)';
-  ctx.fillStyle = '#f1e2cc';
-  const layers = 7;
-  for (let i = 0; i < layers; i++) {
-    const t = i / (layers - 1);
-    const w = 150 - t * 95;
-    const y = 120 - t * 230;
-    ctx.globalAlpha = 0.92;
-    ctx.beginPath();
-    ctx.ellipse(0, y, w, 26 - t * 8, 0, Math.PI, 0, true);
-    ctx.fill();
-    ctx.fillStyle = '#7c4826';
-    ctx.beginPath();
-    ctx.ellipse(0, y - 6, w * 0.86, 18 - t * 6, 0, Math.PI, 0, true);
-    ctx.fill();
-    ctx.fillStyle = '#f1e2cc';
-  }
-  ctx.beginPath();
-  ctx.moveTo(0, -150);
-  ctx.quadraticCurveTo(-70, -210, -40, -120);
-  ctx.quadraticCurveTo(0, -60, 40, -120);
-  ctx.quadraticCurveTo(70, -210, 0, -150);
-  ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = '#f1e2cc';
-  ctx.beginPath();
-  ctx.moveTo(0, -170);
-  ctx.lineTo(0, 170);
-  ctx.stroke();
+  ctx.strokeStyle = '#e6d3b8';
+  ctx.lineWidth = 36;
+  glyph();
+  // reflet plus blanc au centre du trait (mousse fraîche)
+  ctx.filter = 'blur(3px)';
+  ctx.strokeStyle = 'rgba(245,235,220,0.45)';
+  ctx.lineWidth = 12;
+  glyph();
   ctx.restore();
+  // petites bulles de mousse
+  ctx.filter = 'none';
+  for (let i = 0; i < 140; i++) {
+    const a = r() * Math.PI * 2;
+    const d = 120 + r() * 110;
+    ctx.fillStyle = `rgba(240,220,190,${0.15 + r() * 0.3})`;
+    ctx.beginPath();
+    ctx.arc(S / 2 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, 1 + r() * 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
   return toTexture(c);
 }

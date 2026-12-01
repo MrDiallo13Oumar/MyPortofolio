@@ -14,6 +14,9 @@ export const SCENE_COLORS = {
   silver: '#c8cad0',
   paper: '#e8e0d1',
   ink: '#1b1916',
+  /** main qui apporte le café */
+  skin: '#7d4a2e',
+  sleeve: '#30323a',
 } as const;
 
 /** Polices utilisées dans les textures (chargées dans index.html). */

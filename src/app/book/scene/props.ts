@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { createLatteTexture, createWoodTextures, rng } from './textures';
+import { createLatteTexture, rng } from './textures';
+import { createWoodMaterial } from './wood-material';
 
 /** Active les ombres sur tous les meshes d'un groupe. */
 function shadows<T extends THREE.Object3D>(o: T, cast = true, receive = true): T {
@@ -17,20 +18,9 @@ const lathe = (pts: number[][], seg = 64) =>
 
 /* Bureau ------------------------------------------------------------- */
 
-export function createDesk(maxAniso: number): THREE.Mesh {
-  const wood = createWoodTextures();
-  wood.map.anisotropy = maxAniso;
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(16, 12),
-    new THREE.MeshStandardMaterial({
-      map: wood.map,
-      roughnessMap: wood.roughness,
-      roughness: 0.85,
-      bumpMap: wood.roughness,
-      bumpScale: 0.4,
-      color: '#c8b8a8',
-    }),
-  );
+/** Plateau en noyer massif, procédural (voir wood-material.ts). */
+export function createDesk(): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(16, 12, 1, 1), createWoodMaterial());
   mesh.rotation.x = -Math.PI / 2;
   mesh.receiveShadow = true;
   return mesh;
@@ -38,7 +28,7 @@ export function createDesk(maxAniso: number): THREE.Mesh {
 
 /* Tasse de café + soucoupe ------------------------------------------ */
 
-function createMug(): THREE.Group {
+export function createMug(): THREE.Group {
   const g = new THREE.Group();
   const ceramic = new THREE.MeshPhysicalMaterial({
     color: '#e9e4dc',
@@ -61,6 +51,7 @@ function createMug(): THREE.Group {
     new THREE.CircleGeometry(0.246, 48),
     new THREE.MeshPhysicalMaterial({ map: createLatteTexture(), roughness: 0.35, clearcoat: 0.4 }),
   );
+  coffee.name = 'coffee';
   coffee.position.y = 0.47;
   coffee.rotation.x = -Math.PI / 2;
   const handle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.028, 16, 32, Math.PI), ceramic);
@@ -164,20 +155,23 @@ function createKeyboard(): THREE.Group {
   return shadows(g);
 }
 
-/** Objets de décor autour du livre. Le groupe est légèrement déplacé avec la souris (parallaxe). */
+/** Emplacement final de la tasse (apportée par une main, voir coffee-delivery.ts). */
+export const MUG_SPOT = new THREE.Vector3(1.92, 0, -0.62);
+
+/**
+ * Objets de décor autour du livre. Le groupe est légèrement déplacé avec la souris (parallaxe).
+ * La tasse n'est pas posée au départ : elle arrive à la deuxième double page.
+ */
 export function createProps(): THREE.Group {
   const g = new THREE.Group();
-  const mug = createMug();
-  mug.position.set(2.05, 0, -0.85);
-  mug.rotation.y = 0.6;
   const pen = createPen();
-  pen.position.set(1.45, 0, 0.75);
+  pen.position.set(2.05, 0, 0.95); // hors de l'emprise du livre ouvert (x ≤ 1.43)
   pen.rotation.y = -0.95;
   const plant = createPlant();
   plant.position.set(-2.45, 0, 0.75);
   const keyboard = createKeyboard();
   keyboard.position.set(1.1, 0, 2.6);
   keyboard.rotation.y = -0.06;
-  g.add(mug, pen, plant, keyboard);
+  g.add(pen, plant, keyboard);
   return g;
 }

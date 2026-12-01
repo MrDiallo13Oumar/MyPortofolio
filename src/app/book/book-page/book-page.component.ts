@@ -10,8 +10,14 @@ import {
   ViewChild,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
+import { PROJECTS } from '../../data/projects';
+import { EDUCATION, EXPERIENCE, HIGHLIGHTS, NOTABLE_PROJECTS, PROFILE } from '../../data/profile';
+import { SKILLS, SKILLS_NOTE } from '../../data/skills';
+import { BookNavigationService } from '../book-navigation.service';
 import { BookPhase, BookStateService } from '../book-state.service';
 import { SITE } from '../data/site';
+import { tocEntries } from '../pages/page-model';
+import { displayUrl, shown } from '../pages/format';
 import type { BookScene } from '../scene/book-scene';
 
 type Mode = 'pending' | 'webgl' | 'fallback';
@@ -35,7 +41,19 @@ export class BookPageComponent implements AfterViewInit, OnDestroy {
   @ViewChild('stage') stage?: ElementRef<HTMLDivElement>;
 
   readonly site = SITE;
+  readonly projects = PROJECTS;
+  readonly profile = PROFILE;
+  readonly experience = EXPERIENCE;
+  readonly highlights = HIGHLIGHTS;
+  readonly notable = NOTABLE_PROJECTS;
+  readonly education = EDUCATION;
+  readonly skills = SKILLS;
+  readonly skillsNote = SKILLS_NOTE;
+  readonly toc = tocEntries();
+  readonly displayUrl = displayUrl;
+  readonly shown = shown;
   mode: Mode = 'pending';
+  tocOpen = false;
   /** Pourcentage affiché par le loader (rattrape la progression réelle en douceur). */
   shownProgress = 0;
   loaderGone = false;
@@ -46,6 +64,7 @@ export class BookPageComponent implements AfterViewInit, OnDestroy {
 
   constructor(
     readonly state: BookStateService,
+    readonly nav: BookNavigationService,
     private readonly zone: NgZone,
     private readonly cdr: ChangeDetectorRef,
   ) {}
@@ -61,6 +80,7 @@ export class BookPageComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     cancelAnimationFrame(this.loaderRaf);
     this.subs.unsubscribe();
+    this.nav.detach();
     this.scene?.dispose();
     this.state.phase$.next('closed');
   }
@@ -68,11 +88,50 @@ export class BookPageComponent implements AfterViewInit, OnDestroy {
   @HostListener('window:keydown', ['$event'])
   onKey(e: KeyboardEvent): void {
     if (this.mode !== 'webgl') return;
-    if ((e.key === 'Enter' || e.key === ' ') && this.state.phase === 'closed') {
-      e.preventDefault();
-      this.state.open();
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('input, textarea, select')) return;
+    const onButton = !!target?.closest('button, a');
+    switch (e.key) {
+      case 'Enter':
+      case ' ':
+        if (!onButton && this.state.phase === 'closed') {
+          e.preventDefault();
+          this.state.open();
+        }
+        break;
+      case 'ArrowRight':
+      case 'PageDown':
+        e.preventDefault();
+        this.nav.next();
+        break;
+      case 'ArrowLeft':
+      case 'PageUp':
+        e.preventDefault();
+        this.nav.previous();
+        break;
+      case 'Home':
+        this.nav.goTo(0);
+        break;
+      case 'End':
+        this.nav.goTo(this.nav.totalSpreads() - 1);
+        break;
+      case 'Escape':
+        if (this.tocOpen) this.tocOpen = false;
+        else this.nav.close();
+        break;
     }
-    if (e.key === 'Escape') this.state.close();
+  }
+
+  /** « Me contacter » : ouvre le livre si besoin et va à la page contact. */
+  contact(e: Event): void {
+    if (this.mode !== 'webgl') return;
+    e.preventDefault();
+    this.nav.goToContact();
+  }
+
+  goTo(spread: number): void {
+    this.tocOpen = false;
+    this.nav.goTo(spread);
   }
 
   isOpen(phase: BookPhase | null): boolean {
@@ -96,7 +155,23 @@ export class BookPageComponent implements AfterViewInit, OnDestroy {
         onPhase: (p) => this.zone.run(() => this.state.phase$.next(p)),
       });
     });
-    this.subs.add(this.state.phase$.subscribe((p) => this.scene?.setPhase(p)));
+    const scene = this.scene!;
+    this.nav.attach(scene);
+    const z = <T>(fn: () => T): T => this.zone.run(fn);
+    // la scène (hors zone) appelle la navigation dans la zone → l'UI se met à jour
+    scene.connect({
+      next: () => z(() => this.nav.next()),
+      previous: () => z(() => this.nav.previous()),
+      goTo: (s) => z(() => this.nav.goTo(s)),
+      beginManual: () => z(() => this.nav.beginManual()),
+      endManual: (s) => z(() => this.nav.endManual(s)),
+      isAnimating: () => this.nav.isAnimating(),
+      single: () => this.nav.single(),
+      setSingle: (v) => z(() => this.nav.setSingle(v)),
+      soundOn: () => this.state.sound$.value,
+    });
+    // les animations GSAP démarrent hors zone (sinon détection de changements à chaque frame)
+    this.subs.add(this.state.phase$.subscribe((p) => this.zone.runOutsideAngular(() => scene.setPhase(p))));
   }
 
   private animateLoader(): void {

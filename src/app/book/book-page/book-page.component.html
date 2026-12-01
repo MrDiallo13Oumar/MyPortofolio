@@ -9,7 +9,7 @@
         <img src="assets/logo.svg" alt="" width="36" height="36" />
         <span>{{ site.name }}</span>
       </a>
-      <a href="#contact" class="btn-contact">Me contacter</a>
+      <a href="#contact" class="btn-contact" (click)="contact($event)">Me contacter</a>
     </header>
 
     <div class="intro" [class.hidden]="isOpen(state.phase$ | async)">
@@ -20,9 +20,51 @@
       <p>Cliquez pour ouvrir · Glissez ou utilisez ← → pour tourner les pages</p>
     </div>
 
+    <!-- navigation du livre (accessible au clavier) -->
+    <nav
+      class="pager"
+      [class.visible]="nav.isOpen()"
+      [attr.data-spread]="nav.currentSpread()"
+      [attr.data-animating]="nav.isAnimating()"
+      aria-label="Navigation du livre"
+    >
+      <a
+        *ngIf="nav.currentProject() as p"
+        class="visit"
+        [href]="p.url"
+        target="_blank"
+        rel="noopener"
+      >Visiter {{ displayUrl(p.url) }} ↗</a>
+      <div class="pager__bar">
+        <button type="button" class="pager__arrow" (click)="nav.previous()" [disabled]="!nav.canPrev()" aria-label="Page précédente">‹</button>
+        <button
+          type="button"
+          class="pager__count"
+          (click)="tocOpen = !tocOpen"
+          [attr.aria-expanded]="tocOpen"
+          aria-controls="toc-panel"
+          [attr.aria-label]="'Sommaire — ' + nav.currentLabel() + ', ' + nav.indicator()"
+        >{{ nav.indicator() }}</button>
+        <button type="button" class="pager__arrow" (click)="nav.next()" [disabled]="!nav.canNext()" aria-label="Page suivante">›</button>
+      </div>
+      <div id="toc-panel" class="toc-panel" *ngIf="tocOpen">
+        <p class="toc-panel__title">Sommaire</p>
+        <ol>
+          <li *ngFor="let row of toc">
+            <button type="button" (click)="goTo(row.spread)" [class.current]="row.spread === nav.currentSpread()">
+              <span class="num">{{ row.number }}</span>
+              <span class="name">{{ row.title }}</span>
+              <span class="sub">{{ row.subtitle }}</span>
+            </button>
+          </li>
+        </ol>
+      </div>
+    </nav>
+    <p class="sr-only" aria-live="polite">{{ nav.isOpen() ? nav.currentLabel() : '' }}</p>
+
     <div class="hud__bottom">
-      <p class="close-hint" [class.visible]="(state.phase$ | async) === 'open'">
-        <button type="button" (click)="state.close()">Fermer le livre</button>
+      <p class="close-hint" [class.visible]="nav.isOpen()">
+        <button type="button" (click)="nav.close()">Fermer le livre</button>
         <span class="desktop-only">· Échap</span>
       </p>
       <button type="button" class="sound" [attr.aria-pressed]="state.sound$ | async" (click)="state.toggleSound()">
@@ -55,7 +97,7 @@
 <!-- Version HTML classique : sans WebGL, avec prefers-reduced-motion, ou avec ?classic -->
 <ng-template #classic>
   <main class="classic">
-    <header class="hud__top static">
+    <header class="hud__top static" *ngIf="mode === 'fallback'">
       <span class="logo"><img src="assets/logo.svg" alt="" width="36" height="36" /><span>{{ site.name }}</span></span>
       <a href="#contact" class="btn-contact">Me contacter</a>
     </header>
@@ -64,7 +106,63 @@
       <p class="kicker">{{ site.title }} · {{ site.city }}</p>
       <p class="tagline">{{ site.tagline }}</p>
     </section>
-    <!-- Étape 3 : grille de cartes projets générée depuis data/projects.ts -->
+    <section class="classic__profile" aria-labelledby="profile-title">
+      <h2 id="profile-title">Profil</h2>
+      <p class="lead">{{ profile.summary }}</p>
+      <p class="note">{{ profile.values }}</p>
+      <ul class="stats">
+        <li><strong>{{ profile.stats[0].value }}</strong> {{ profile.stats[0].label }}</li>
+        <li><strong>{{ projects.length }}</strong> sites livrés</li>
+        <li><strong>{{ profile.stats[1].value }}</strong> {{ profile.stats[1].label }}</li>
+      </ul>
+      <h3>Parcours</h3>
+      <ol class="timeline">
+        <li *ngFor="let e of experience">
+          <span class="period">{{ e.period }}</span>
+          <strong>{{ e.role }} — {{ e.company }}</strong>
+          <span>{{ e.summary }}</span>
+        </li>
+      </ol>
+      <h3>Réalisations</h3>
+      <ul class="highlights">
+        <li *ngFor="let h of highlights"><strong>{{ h.title }}</strong> — {{ h.detail }}</li>
+        <li *ngFor="let h of notable"><strong>{{ h.title }}</strong> — {{ h.detail }}</li>
+      </ul>
+      <h3>Formation</h3>
+      <p *ngFor="let ed of education">{{ ed.title }} — {{ ed.place }} ({{ ed.period }})</p>
+    </section>
+    <section class="classic__projects" aria-labelledby="projects-title">
+      <h2 id="projects-title">Projets</h2>
+      <div class="grid">
+        <article class="card" *ngFor="let p of projects; let i = index">
+          <div class="card__shot" [style.background]="p.primaryColor">
+            <img *ngIf="p.images" [src]="p.images.desktop" [alt]="'Capture du site ' + p.name" loading="lazy" width="1280" height="800" />
+            <span *ngIf="!p.images" class="card__pending">Capture à venir</span>
+          </div>
+          <div class="card__body">
+            <p class="card__kicker">{{ (i + 1).toString().padStart(2, '0') }} · {{ shown(p.sector) }}</p>
+            <h3>{{ p.name }}</h3>
+            <p class="card__desc">{{ shown(p.description) === '—' ? 'Description à venir.' : p.description }}</p>
+            <dl>
+              <div><dt>Rôle</dt><dd>{{ shown(p.role) }}</dd></div>
+              <div><dt>Année</dt><dd>{{ shown(p.year) }}</dd></div>
+              <div class="wide"><dt>Stack</dt><dd>{{ shown(p.stack.join(' · ')) }}</dd></div>
+            </dl>
+            <a [href]="p.url" target="_blank" rel="noopener">Visiter {{ displayUrl(p.url) }} ↗</a>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section class="classic__skills" aria-labelledby="skills-title">
+      <h2 id="skills-title">Compétences &amp; stack</h2>
+      <div class="skills">
+        <div *ngFor="let cat of skills">
+          <h3>{{ cat.label }}</h3>
+          <p>{{ cat.items.join(' · ') }}</p>
+        </div>
+      </div>
+      <p class="note">{{ skillsNote }}</p>
+    </section>
     <section id="contact" class="classic__contact">
       <h2>Contact</h2>
       <ul>

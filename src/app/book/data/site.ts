@@ -5,13 +5,13 @@
 export const SITE = {
   name: 'Diallo Oumar',
   initials: 'DO',
-  title: 'Full-stack Developer',
+  title: 'Ingénieur logiciel Full Stack & IA',
   city: 'Conakry',
   tagline: 'Je conçois et je livre des produits web & mobile, du premier écran au serveur.',
   contact: {
-    email: 'TODO@example.com', // TODO
-    whatsapp: '+224 000 00 00 00', // TODO
-    linkedin: 'https://www.linkedin.com/in/TODO', // TODO
+    email: 'do25595@gmail.com',
+    whatsapp: '+224 624 22 67 78',
+    linkedin: 'https://www.linkedin.com/in/diallo-oumar-19a3272b0',
     github: 'https://github.com/MrDiallo13Oumar',
   },
 } as const;

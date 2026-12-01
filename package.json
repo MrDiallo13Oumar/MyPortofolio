@@ -6,7 +6,10 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "capture": "node scripts/capture-projects.mjs",
+    "test:nav": "node scripts/test-navigation.mjs",
+    "fps": "node scripts/measure-fps.mjs"
   },
   "private": true,
   "dependencies": {
