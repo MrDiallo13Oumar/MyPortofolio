@@ -1,0 +1,77 @@
+<ng-container *ngIf="mode !== 'fallback'; else classic">
+  <!-- scène 3D -->
+  <div #stage class="stage"></div>
+
+  <!-- interface fixe, hors de la scène -->
+  <div class="hud" [class.visible]="state.ready$ | async">
+    <header class="hud__top">
+      <a routerLink="/" class="logo" aria-label="Accueil">
+        <img src="assets/logo.svg" alt="" width="36" height="36" />
+        <span>{{ site.name }}</span>
+      </a>
+      <a href="#contact" class="btn-contact">Me contacter</a>
+    </header>
+
+    <div class="intro" [class.hidden]="isOpen(state.phase$ | async)">
+      <h1>
+        Interactive Portfolio
+        <em>— that you can explore</em>
+      </h1>
+      <p>Cliquez pour ouvrir · Glissez ou utilisez ← → pour tourner les pages</p>
+    </div>
+
+    <div class="hud__bottom">
+      <p class="close-hint" [class.visible]="(state.phase$ | async) === 'open'">
+        <button type="button" (click)="state.close()">Fermer le livre</button>
+        <span class="desktop-only">· Échap</span>
+      </p>
+      <button type="button" class="sound" [attr.aria-pressed]="state.sound$ | async" (click)="state.toggleSound()">
+        <span class="bars" [class.on]="state.sound$ | async" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        Son {{ (state.sound$ | async) ? 'activé' : 'désactivé' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- écran de chargement -->
+  <div
+    *ngIf="!loaderGone"
+    class="loader"
+    [class.done]="(state.ready$ | async) && shownProgress >= 99.5"
+    role="status"
+    aria-live="polite"
+  >
+    <p class="loader__name">Diallo <em>Oumar</em></p>
+    <div class="loader__bar"><div [style.width.%]="shownProgress"></div></div>
+    <p class="loader__pct">{{ shownProgress | number: '3.0-0' }}</p>
+    <span class="sr-only">Chargement du portfolio de {{ site.name }}</span>
+  </div>
+
+  <!-- contenu HTML pour le SEO et les lecteurs d'écran -->
+  <div class="sr-only">
+    <ng-container *ngTemplateOutlet="classic"></ng-container>
+  </div>
+</ng-container>
+
+<!-- Version HTML classique : sans WebGL, avec prefers-reduced-motion, ou avec ?classic -->
+<ng-template #classic>
+  <main class="classic">
+    <header class="hud__top static">
+      <span class="logo"><img src="assets/logo.svg" alt="" width="36" height="36" /><span>{{ site.name }}</span></span>
+      <a href="#contact" class="btn-contact">Me contacter</a>
+    </header>
+    <section class="classic__hero">
+      <h1>Diallo <em>Oumar</em></h1>
+      <p class="kicker">{{ site.title }} · {{ site.city }}</p>
+      <p class="tagline">{{ site.tagline }}</p>
+    </section>
+    <!-- Étape 3 : grille de cartes projets générée depuis data/projects.ts -->
+    <section id="contact" class="classic__contact">
+      <h2>Contact</h2>
+      <ul>
+        <li><a [href]="'mailto:' + site.contact.email">{{ site.contact.email }}</a></li>
+        <li>WhatsApp : {{ site.contact.whatsapp }}</li>
+        <li><a [href]="site.contact.linkedin">LinkedIn</a> · <a [href]="site.contact.github">GitHub</a></li>
+      </ul>
+    </section>
+  </main>
+</ng-template>

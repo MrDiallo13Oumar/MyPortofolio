@@ -20,11 +20,6 @@ export class AppComponent implements OnDestroy {
         takeUntil(this.destroy$)
       )
       .subscribe((event: NavigationEnd) => {
-        if (event.url === '/') {
-          this.router.navigate(['/sites/home']);
-          return;
-        }
-
         this.canShowMenu = event.url.startsWith('/sites');
       });
 

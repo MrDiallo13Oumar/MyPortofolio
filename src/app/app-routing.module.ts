@@ -3,9 +3,10 @@ import { RouterModule, Routes } from '@angular/router';
 
 const routes: Routes = [
   {
+    // Portfolio livre 3D (page d'accueil)
     path: '',
-    redirectTo: 'sites/home',
     pathMatch: 'full',
+    loadChildren: () => import('./book/book.module').then((m) => m.BookModule),
   },
   {
     path: 'sites',
@@ -14,7 +15,7 @@ const routes: Routes = [
   },
   {
     path: '**',
-    redirectTo: 'sites/home',
+    redirectTo: '',
   },
 ];
 

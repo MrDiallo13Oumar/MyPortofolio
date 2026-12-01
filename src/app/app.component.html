@@ -1,9 +1,9 @@
 <div class="min-h-screen">
-  <app-navbar></app-navbar>
+  <app-navbar *ngIf="canShowMenu"></app-navbar>
 
   <main class="relative">
     <router-outlet></router-outlet>
 
-    <app-footer></app-footer>
+    <app-footer *ngIf="canShowMenu"></app-footer>
   </main>
 </div>  
